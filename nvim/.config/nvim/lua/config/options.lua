@@ -6,7 +6,7 @@ if vim.g.neovide then
 end
 
 vim.opt.relativenumber = true
-vim.g.autoformat = false
+vim.g.autoformat = true
 
 -- Python: ty (type checker) + ruff, as in ~/dotfiles/legacy/nvim
 vim.g.lazyvim_python_lsp = "ty"
