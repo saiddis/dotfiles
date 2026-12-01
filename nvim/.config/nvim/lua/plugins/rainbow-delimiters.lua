@@ -3,6 +3,7 @@
 -- priority: at the old 100, Treesitter's white hid the colours.
 return {
   "HiPhish/rainbow-delimiters.nvim",
+  enabled = false,
   main = "rainbow-delimiters.setup",
   opts = {
     -- Brackets only, not JSX tags
