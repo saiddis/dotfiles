@@ -7,7 +7,7 @@
 -- Files ending in .str or .strudel open as Strudel (JavaScript highlighting,
 -- no JavaScript language server or linter, Strudel completions). In those
 -- buffers only, keys under the local leader (\):
---   \S start the bridge (first, ~5 s while strudel.cc loads)
+--   \S start the bridge (first, ~10 s while strudel.cc loads)
 --   Ctrl+E / \f  play the whole file (what Ctrl+Enter does on strudel.cc)
 --   \e  play the line, or the selection in visual mode
 --   \s  stop the sound (hush)
@@ -22,23 +22,45 @@ local function strudel()
   return require("strudel")
 end
 
-local function running()
-  if strudel().bridge_job_id then
-    return true
+-- The bridge listens only once strudel.cc has loaded (~10 s after \S);
+-- code sent before that is lost. Read the kernel's list of UDP sockets:
+-- trying to bind the port instead can make the bridge's own bind fail.
+local function listening()
+  local port = (":%04X "):format(strudel().config.port)
+  for line in io.lines("/proc/net/udp") do
+    if line:match("^%s*%d+: %x+" .. port) then
+      return true
+    end
   end
-  vim.notify("Strudel bridge isn't running: \\S starts it", vim.log.levels.WARN, { title = "Strudel" })
   return false
 end
 
+local function running()
+  local warn
+  if not strudel().bridge_job_id then
+    warn = "Strudel bridge isn't running: \\S starts it"
+  elseif not listening() then
+    warn = "Strudel bridge is still loading strudel.cc: try again in a few seconds"
+  end
+  if warn then
+    vim.notify(warn, vim.log.levels.WARN, { title = "Strudel" })
+  end
+  return not warn
+end
+
 local function start()
-  -- Omarchy's Chromium unless PUPPETEER_EXECUTABLE_PATH already names one;
-  -- set only for the bridge, not for everything else Neovim starts
-  local saved = vim.env.PUPPETEER_EXECUTABLE_PATH
-  if not saved and vim.fn.executable("chromium") == 1 then
+  -- Omarchy's Chromium unless PUPPETEER_EXECUTABLE_PATH already names one,
+  -- and the preload that stops strudel.cc's slow loading from crashing the
+  -- bridge; set only for the bridge, not for everything else Neovim starts
+  local saved = { exe = vim.env.PUPPETEER_EXECUTABLE_PATH, node = vim.env.NODE_OPTIONS }
+  if not saved.exe and vim.fn.executable("chromium") == 1 then
     vim.env.PUPPETEER_EXECUTABLE_PATH = vim.fn.exepath("chromium")
   end
+  local preload = vim.fn.stdpath("config") .. "/strudel/bridge-preload.js"
+  vim.env.NODE_OPTIONS = vim.trim(('%s --require "%s"'):format(saved.node or "", preload))
   strudel().start_bridge()
-  vim.env.PUPPETEER_EXECUTABLE_PATH = saved
+  vim.env.PUPPETEER_EXECUTABLE_PATH = saved.exe
+  vim.env.NODE_OPTIONS = saved.node
 end
 
 local function play(fn)
