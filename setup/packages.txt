@@ -4,6 +4,7 @@
 stow
 ghostty
 neovim
+neovide
 openssh
 tailscale
 usbmuxd
